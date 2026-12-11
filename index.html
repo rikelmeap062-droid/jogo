@@ -729,6 +729,43 @@
     .class-card strong { display: block; color: var(--gold-soft); font-size: 0.98rem; }
     .class-card .weapon { font-size: 0.78rem; color: #90e0ef; margin: 4px 0 6px; font-weight: 600; }
     .class-card small { display: block; font-size: 0.75rem; color: var(--text-muted); line-height: 1.35; }
+
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .skin-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-main);
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .skin-card:hover,
+    .skin-card.selected {
+      border-color: var(--gold);
+      background: rgba(229, 190, 83, 0.14);
+    }
+
+    .skin-swatch {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .skin-card strong { display: block; color: var(--gold-soft); }
+    .skin-card small { color: var(--text-muted); }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 </head>
@@ -914,6 +951,7 @@
           <button class="btn-ui" onclick="buyPotion()">Comprar poção (15)</button>
           <button class="btn-ui btn-portal" id="btn-enter-portal" onclick="usePortalIfReady()">🌀 Portal · Enter</button>
           <button class="btn-ui" onclick="openHudModal()">🎛 Customizar HUD</button>
+          <button class="btn-ui" onclick="openSkinModal()">🎨 Escolher skin</button>
           <button class="btn-ui" onclick="openClassModal()">Escolher classe</button>
           <button class="btn-ui" style="grid-column: span 2;" onclick="toggleHelp()">Como jogar</button>
         </div>
@@ -988,6 +1026,32 @@
         <button class="btn-ui" style="flex: 1;" onclick="resetHudPrefs()">Restaurar padrão</button>
         <button class="btn-ui btn-portal" style="flex: 1;" onclick="closeHudModal()">Concluir</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal" id="skinModal" onclick="closeSkinModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h3>🎨 Skin do Personagem</h3>
+      <p>Escolha as cores e detalhes do boneco 3D.</p>
+      <div class="skin-grid">
+        <button class="skin-card" data-skin="classica" onclick="selectSkin('classica')">
+          <span class="skin-swatch" style="background: linear-gradient(135deg,#3a5a98,#e5be53);"></span>
+          <div><strong>Clássica</strong><small>Cores da classe</small></div>
+        </button>
+        <button class="skin-card" data-skin="dourada" onclick="selectSkin('dourada')">
+          <span class="skin-swatch" style="background: linear-gradient(135deg,#d4af37,#9e2a2b);"></span>
+          <div><strong>Dourada</strong><small>Armadura real</small></div>
+        </button>
+        <button class="skin-card" data-skin="sombra" onclick="selectSkin('sombra')">
+          <span class="skin-swatch" style="background: linear-gradient(135deg,#1b1b2f,#9d4edd);"></span>
+          <div><strong>Sombra</strong><small>Traje arcano</small></div>
+        </button>
+        <button class="skin-card" data-skin="glacial" onclick="selectSkin('glacial')">
+          <span class="skin-swatch" style="background: linear-gradient(135deg,#48cae4,#e0fbfc);"></span>
+          <div><strong>Glacial</strong><small>Visual de gelo</small></div>
+        </button>
+      </div>
+      <button class="btn-ui btn-portal" style="width:100%;" onclick="closeSkinModal()">Aplicar skin</button>
     </div>
   </div>
 
@@ -1240,6 +1304,46 @@
       layoutDragCleanup = finish.onclick;
     }
 
+    const skinsConfig = {
+      classica: { name: 'Clássica', body: null, hat: null, trim: 0xe5be53, limbs: 0x26324a, head: 0xf5cfa0 },
+      dourada: { name: 'Dourada', body: 0xd4af37, hat: 0x9e2a2b, trim: 0xfff3b0, limbs: 0x5e2a2a, head: 0xf5cfa0 },
+      sombra: { name: 'Sombra', body: 0x1b1b2f, hat: 0x3c096c, trim: 0x9d4edd, limbs: 0x121220, head: 0xe0d7ff },
+      glacial: { name: 'Glacial', body: 0x48cae4, hat: 0x0096c7, trim: 0xe0fbfc, limbs: 0x023e8a, head: 0xf1faee }
+    };
+
+    const SKIN_STORAGE_KEY = 'eldoria_3d_skin_v1';
+
+    function applyCharacterSkin() {
+      const skin = skinsConfig[state.skinKey] || skinsConfig.classica;
+      const cls = classesConfig[state.classKey];
+      cloakMat.color.setHex(skin.body || cls.cloak);
+      hatMat.color.setHex(skin.hat || cls.hat || cls.cloak);
+      trimMat.color.setHex(skin.trim);
+      limbMat.color.setHex(skin.limbs);
+      headMat.color.setHex(skin.head);
+
+      document.querySelectorAll('.skin-card').forEach(card => {
+        card.classList.toggle('selected', card.dataset.skin === state.skinKey);
+      });
+    }
+
+    function openSkinModal() {
+      applyCharacterSkin();
+      document.getElementById('skinModal').classList.add('open');
+    }
+
+    function closeSkinModal() {
+      document.getElementById('skinModal').classList.remove('open');
+    }
+
+    function selectSkin(skinKey) {
+      if (!skinsConfig[skinKey]) return;
+      state.skinKey = skinKey;
+      applyCharacterSkin();
+      try { localStorage.setItem(SKIN_STORAGE_KEY, skinKey); } catch (_) {}
+      addLog(`Skin equipada: ${skinsConfig[skinKey].name}!`);
+    }
+
     const mount = document.getElementById('threeMount');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#1a2538');
@@ -1288,23 +1392,52 @@
     scene.add(playerRoot);
 
     const cloakMat = new THREE.MeshStandardMaterial({ color: 0x3a5a98, roughness: 0.6 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xf5cfa0, roughness: 0.6 });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0x273c66, roughness: 0.6 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe5be53, roughness: 0.35, metalness: 0.6 });
+    const limbMat = new THREE.MeshStandardMaterial({ color: 0x26324a, roughness: 0.7 });
     const bodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 1.35, 14), cloakMat);
     bodyMesh.position.y = 0.75;
     bodyMesh.castShadow = true;
     playerRoot.add(bodyMesh);
 
-    const headMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0xf5cfa0, roughness: 0.6 })
-    );
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.13, 14), trimMat);
+    belt.position.y = 0.58;
+    playerRoot.add(belt);
+
+    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.62, 6, 10), limbMat);
+    leftArm.position.set(-0.58, 0.82, 0);
+    leftArm.rotation.z = -0.12;
+    leftArm.castShadow = true;
+    playerRoot.add(leftArm);
+
+    const rightArm = leftArm.clone();
+    rightArm.position.x = 0.58;
+    rightArm.rotation.z = 0.12;
+    playerRoot.add(rightArm);
+
+    const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.48, 6, 10), limbMat);
+    leftLeg.position.set(-0.28, 0.22, 0);
+    leftLeg.castShadow = true;
+    playerRoot.add(leftLeg);
+
+    const rightLeg = leftLeg.clone();
+    rightLeg.position.x = 0.28;
+    playerRoot.add(rightLeg);
+
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), headMat);
     headMesh.position.y = 1.72;
     headMesh.castShadow = true;
     playerRoot.add(headMesh);
 
-    const hatMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(0.56, 0.72, 16),
-      new THREE.MeshStandardMaterial({ color: 0x273c66, roughness: 0.6 })
-    );
+    const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: 0x111520 }));
+    leftEye.position.set(-0.13, 1.74, 0.38);
+    playerRoot.add(leftEye);
+    const rightEye = leftEye.clone();
+    rightEye.position.x = 0.13;
+    playerRoot.add(rightEye);
+
+    const hatMesh = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.72, 16), hatMat);
     hatMesh.position.y = 2.22;
     playerRoot.add(hatMesh);
 
@@ -1433,6 +1566,7 @@
 
     const state = {
       classKey: 'cavaleiro',
+      skinKey: 'classica',
       zone: 'vila',
       hp: 115,
       maxHp: 115,
@@ -1456,6 +1590,11 @@
       pickups: [],
       keys: {}
     };
+
+    try {
+      const savedSkin = localStorage.getItem(SKIN_STORAGE_KEY);
+      if (savedSkin && skinsConfig[savedSkin]) state.skinKey = savedSkin;
+    } catch (_) {}
 
     function getZoneProgress(zoneKey) {
       if (!state.zoneProgress[zoneKey]) {
@@ -1496,6 +1635,7 @@
       state.forgedCollected = {};
       state.portal = null;
       cloakMat.color.setHex(cfg.cloak);
+      applyCharacterSkin();
       buildHeldWeapon3D(classKey);
 
       document.getElementById('classModal').classList.remove('open');
@@ -1526,13 +1666,81 @@
       const holder = new THREE.Group();
       holder.position.set(data.x, 0, data.z);
 
-      const mesh = new THREE.Mesh(
-        isBoss ? new THREE.BoxGeometry(1.9, 2.3, 1.9) : new THREE.DodecahedronGeometry(0.75, 0),
-        new THREE.MeshStandardMaterial({ color: data.color, roughness: 0.45 })
-      );
-      mesh.position.y = isBoss ? 1.15 : 0.75;
-      mesh.castShadow = true;
-      holder.add(mesh);
+      const scale = isBoss ? 1.55 : 1;
+      holder.scale.setScalar(scale);
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: data.color,
+        roughness: 0.5,
+        metalness: isBoss ? 0.25 : 0.08
+      });
+      const darkMat = new THREE.MeshStandardMaterial({
+        color: isBoss ? 0x2b1d38 : 0x26324a,
+        roughness: 0.65
+      });
+      const faceMat = new THREE.MeshStandardMaterial({
+        color: isBoss ? 0xffc9a9 : 0xdcae84,
+        roughness: 0.7
+      });
+
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48, 0.78, 7, 12), bodyMat);
+      body.position.y = 1.15;
+      body.castShadow = true;
+      holder.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 14), faceMat);
+      head.position.y = 2.08;
+      head.castShadow = true;
+      holder.add(head);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111520 });
+      [-0.14, 0.14].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+        eye.position.set(x, 2.12, 0.41);
+        holder.add(eye);
+      });
+
+      [-0.31, 0.31].forEach(x => {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.62, 6, 10), darkMat);
+        arm.position.set(x, 1.18, 0);
+        arm.rotation.z = x < 0 ? -0.12 : 0.12;
+        arm.castShadow = true;
+        holder.add(arm);
+
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.48, 6, 10), darkMat);
+        leg.position.set(x * 0.82, 0.33, 0);
+        leg.castShadow = true;
+        holder.add(leg);
+      });
+
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 12), darkMat);
+      belt.position.y = 0.98;
+      holder.add(belt);
+
+      if (isBoss) {
+        const crownMat = new THREE.MeshStandardMaterial({
+          color: 0xe5be53,
+          metalness: 0.7,
+          roughness: 0.28
+        });
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.32, 10), crownMat);
+        crown.position.y = 2.55;
+        crown.castShadow = true;
+        holder.add(crown);
+
+        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.9, 8), darkMat);
+        staff.position.set(0.72, 1.35, 0);
+        staff.rotation.z = -0.16;
+        holder.add(staff);
+      } else {
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.5 });
+        [-0.34, 0.34].forEach(x => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 8), hornMat);
+          horn.position.set(x, 2.42, 0);
+          horn.rotation.z = x < 0 ? 0.55 : -0.55;
+          holder.add(horn);
+        });
+      }
 
       const barWidth = isBoss ? 2.1 : 1.25;
       const barY = isBoss ? 2.75 : 1.85;
@@ -1552,7 +1760,7 @@
 
       enemyGroup.add(holder);
       data.holder = holder;
-      data.mesh = mesh;
+      data.mesh = holder;
       data.bgBar = bgBar;
       data.hpFillBar = hpFillBar;
       data.barWidth = barWidth - 0.06;
@@ -1979,6 +2187,7 @@
     });
 
     applyHudPrefs();
+    applyCharacterSkin();
     buildHeldWeapon3D(state.classKey);
     updateUI();
     changeZone('vila');
