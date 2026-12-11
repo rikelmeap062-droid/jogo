@@ -413,6 +413,19 @@
       gap: 2px;
     }
 
+    .action-pad .btn-merchant-interact {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      background: rgba(229, 190, 83, 0.2);
+      border-color: var(--gold);
+      font-size: 0.72rem;
+    }
+
+    .action-pad .btn-merchant-interact[hidden] {
+      display: none;
+    }
+
     .btn-atk {
       background: rgba(230, 73, 92, 0.22) !important;
       border-color: rgba(230, 73, 92, 0.55) !important;
@@ -902,7 +915,7 @@
         </div>
 
         <p class="controls-hint" style="margin-top: 8px;">
-          Arraste a tela para girar a câmera · WASD / setas para andar · Espaço para atacar · R para energia · F para vendedor · E para poção
+          Arraste a tela para girar a câmera · WASD / setas para andar · Espaço para atacar · R para energia · F ou botão 🧺 para vendedor · E para poção
         </p>
 
         <div class="mobile-controls" id="mobileControls">
@@ -915,6 +928,7 @@
           <div class="action-pad">
             <button class="btn-pot" onclick="usePotion()">🧪<span>Poção</span></button>
             <button class="btn-atk" onclick="playerAttack()">⚔️<span>Atacar</span></button>
+            <button class="btn-merchant-interact" id="btn-merchant-interact" onclick="openMerchantShop()" aria-label="Interagir com o vendedor" title="Interagir com o vendedor" hidden>🧺<span>Vendedor</span></button>
           </div>
         </div>
       </section>
@@ -2106,6 +2120,7 @@
       const button = document.getElementById('btn-merchant');
       const status = document.getElementById('inventory-trade-status');
       const defeated = getZoneProgress('vila').minionsDefeated;
+      document.getElementById('btn-merchant-interact').hidden = !merchantIsNearby();
 
       if (state.zone !== 'vila') {
         button.textContent = '🧺 Vendedor · Vila Aurora';
