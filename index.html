@@ -813,6 +813,7 @@
 
           <div class="hud-cam-controls">
             <button class="hud-cam-btn" onclick="resetCameraAngle()">⟲ Resetar câmera</button>
+            <button class="hud-cam-btn" id="btn-look-lock" onclick="toggleCharacterLookLock()" aria-pressed="false">🔓 Trava de olhar: desligada</button>
             <div class="hud-touch-hint">👆 Arraste na tela para girar</div>
           </div>
 
@@ -820,7 +821,7 @@
         </div>
 
         <p class="controls-hint" style="margin-top: 8px;">
-          Arraste a tela para girar a câmera · WASD / setas para andar · Espaço para atacar · E para poção
+          Arraste a tela para girar a câmera · WASD / setas para andar · Espaço para atacar · R para energia · E para poção
         </p>
 
         <div class="mobile-controls" id="mobileControls">
@@ -879,6 +880,16 @@
           </div>
           <div class="bar-track">
             <div class="bar-fill" id="xp-bar" style="width: 0%; background: var(--xp-color);"></div>
+          </div>
+        </div>
+
+        <div class="bar-group">
+          <div class="bar-label">
+            <span>⚡ Energia</span>
+            <span id="energy-text">100 / 100</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="energy-bar" style="width: 100%; background: #8b5cf6;"></div>
           </div>
         </div>
 
@@ -947,9 +958,11 @@
         <div class="section-title">⚔ Ações rápidas</div>
         <div class="quick-actions">
           <button class="btn-ui" onclick="playerAttack()">Atacar · Espaço</button>
+          <button class="btn-ui" onclick="useEnergyBurst()">⚡ Energia · R</button>
           <button class="btn-ui" onclick="restPlayer()">Descansar</button>
           <button class="btn-ui" onclick="buyPotion()">Comprar poção (15)</button>
           <button class="btn-ui btn-portal" id="btn-enter-portal" onclick="usePortalIfReady()">🌀 Portal · Enter</button>
+          <button class="btn-ui btn-portal" id="btn-stat-points" onclick="openStatsModal()">✨ Distribuir pontos (0)</button>
           <button class="btn-ui" onclick="openHudModal()">🎛 Customizar HUD</button>
           <button class="btn-ui" onclick="openSkinModal()">🎨 Escolher skin</button>
           <button class="btn-ui" onclick="openClassModal()">Escolher classe</button>
@@ -1052,6 +1065,31 @@
         </button>
       </div>
       <button class="btn-ui btn-portal" style="width:100%;" onclick="closeSkinModal()">Aplicar skin</button>
+    </div>
+  </div>
+
+  <div class="modal" id="statsModal">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h3>✨ Distribuir pontos de status</h3>
+      <p>Ao subir de nível, você recebe 3 pontos. Cada ponto pode melhorar um dos quatro atributos.</p>
+      <p class="forged-summary" id="unspent-points">Pontos disponíveis: 0</p>
+      <div class="custom-group">
+        <label class="group-label">💪 Força · +2 de ataque por ponto</label>
+        <button class="opt-btn" style="width:100%;" onclick="spendStatPoint('strength')">Aumentar força · <span id="stat-strength">0</span></button>
+      </div>
+      <div class="custom-group">
+        <label class="group-label">❤️ Vida · +10 de vida máxima por ponto</label>
+        <button class="opt-btn" style="width:100%;" onclick="spendStatPoint('vitality')">Aumentar vida · <span id="stat-vitality">0</span></button>
+      </div>
+      <div class="custom-group">
+        <label class="group-label">⚡ Energia · +20 de energia máxima por ponto</label>
+        <button class="opt-btn" style="width:100%;" onclick="spendStatPoint('energy')">Aumentar energia · <span id="stat-energy">0</span></button>
+      </div>
+      <div class="custom-group">
+        <label class="group-label">🏃 Velocidade · +0,4 de velocidade por ponto</label>
+        <button class="opt-btn" style="width:100%;" onclick="spendStatPoint('speed')">Aumentar velocidade · <span id="stat-speed">0</span></button>
+      </div>
+      <button class="btn-ui btn-portal" style="width:100%;" onclick="closeStatsModal()">Concluir</button>
     </div>
   </div>
 
@@ -1507,6 +1545,7 @@
       yaw: 0,
       pitch: 0.72,
       distance: 15.5,
+      characterLookLock: false,
       dragging: false,
       lastX: 0,
       lastY: 0,
@@ -1516,6 +1555,18 @@
     function resetCameraAngle() {
       cameraState.yaw = 0;
       cameraState.pitch = 0.72;
+    }
+
+    function toggleCharacterLookLock() {
+      cameraState.characterLookLock = !cameraState.characterLookLock;
+      const button = document.getElementById('btn-look-lock');
+      button.setAttribute('aria-pressed', String(cameraState.characterLookLock));
+      button.textContent = cameraState.characterLookLock
+        ? '🔒 Trava de olhar: ligada'
+        : '🔓 Trava de olhar: desligada';
+      if (cameraState.characterLookLock) {
+        playerRoot.rotation.y = cameraState.yaw + Math.PI;
+      }
     }
 
     mount.addEventListener('pointerdown', (e) => {
@@ -1570,11 +1621,16 @@
       zone: 'vila',
       hp: 115,
       maxHp: 115,
+      energy: 100,
+      maxEnergy: 100,
       xp: 0,
       nextXp: 50,
       level: 1,
       atk: 13,
       defense: 2,
+      unspentStatPoints: 0,
+      allocatedStats: { strength: 0, vitality: 0, energy: 0, speed: 0 },
+      energyUiTimer: 0,
       coins: 25,
       wins: 0,
       potions: 3,
@@ -1620,11 +1676,15 @@
       state.classKey = classKey;
       state.hp = cfg.hp;
       state.maxHp = cfg.hp;
+      state.energy = 100;
+      state.maxEnergy = 100;
       state.xp = 0;
       state.nextXp = 50;
       state.level = 1;
       state.atk = cfg.atk;
       state.defense = cfg.defense;
+      state.unspentStatPoints = 0;
+      state.allocatedStats = { strength: 0, vitality: 0, energy: 0, speed: 0 };
       state.coins = 25;
       state.wins = 0;
       state.potions = 3;
@@ -1920,6 +1980,7 @@
       const forgedTotal = Object.keys(state.forgedCollected).length;
       const hpPct = Math.max(0, (state.hp / state.maxHp) * 100);
       const xpPct = Math.min(100, (state.xp / state.nextXp) * 100);
+      const energyPct = Math.min(100, (state.energy / state.maxEnergy) * 100);
 
       document.getElementById('hero-avatar').textContent = cfg.avatar;
       document.getElementById('hero-name').textContent = cfg.name;
@@ -1931,6 +1992,15 @@
       document.getElementById('hp-bar').style.width = `${hpPct}%`;
       document.getElementById('xp-text').textContent = `${state.xp} / ${state.nextXp} XP`;
       document.getElementById('xp-bar').style.width = `${xpPct}%`;
+      document.getElementById('energy-text').textContent = `${Math.floor(state.energy)} / ${state.maxEnergy}`;
+      document.getElementById('energy-bar').style.width = `${energyPct}%`;
+      document.getElementById('btn-stat-points').textContent = `✨ Distribuir pontos (${state.unspentStatPoints})`;
+      document.getElementById('btn-stat-points').disabled = state.unspentStatPoints <= 0;
+      document.getElementById('unspent-points').textContent = `Pontos disponíveis: ${state.unspentStatPoints}`;
+      document.getElementById('stat-strength').textContent = state.allocatedStats.strength;
+      document.getElementById('stat-vitality').textContent = state.allocatedStats.vitality;
+      document.getElementById('stat-energy').textContent = state.allocatedStats.energy;
+      document.getElementById('stat-speed').textContent = state.allocatedStats.speed;
       document.getElementById('inv-potions').textContent = `${state.potions} poções`;
       document.getElementById('inv-weapon').textContent = state.weaponName;
       document.getElementById('inv-weapon-icon').textContent = state.weaponIcon;
@@ -1970,17 +2040,117 @@
       }
     }
 
+    function openStatsModal() {
+      if (state.unspentStatPoints <= 0) {
+        addLog('Você não tem pontos de status disponíveis.');
+        return;
+      }
+      updateUI();
+      document.getElementById('statsModal').classList.add('open');
+    }
+
+    function closeStatsModal() {
+      document.getElementById('statsModal').classList.remove('open');
+    }
+
+    function spendStatPoint(stat) {
+      if (state.unspentStatPoints <= 0) return;
+
+      switch (stat) {
+        case 'strength':
+          state.atk += 2;
+          break;
+        case 'vitality':
+          state.maxHp += 10;
+          state.hp = Math.min(state.maxHp, state.hp + 10);
+          break;
+        case 'energy':
+          state.maxEnergy += 20;
+          state.energy = Math.min(state.maxEnergy, state.energy + 20);
+          break;
+        case 'speed':
+          break;
+        default:
+          return;
+      }
+
+      state.allocatedStats[stat]++;
+      state.unspentStatPoints--;
+      if (stat === 'strength') addLog('Ponto aplicado em Força: +2 de ataque.');
+      if (stat === 'vitality') addLog('Ponto aplicado em Vida: +10 de vida máxima.');
+      if (stat === 'energy') addLog('Ponto aplicado em Energia: +20 de energia máxima.');
+      if (stat === 'speed') addLog('Ponto aplicado em Velocidade: movimento mais rápido.');
+      updateUI();
+      if (state.unspentStatPoints === 0) closeStatsModal();
+    }
+
     function gainXp(amount) {
       state.xp += amount;
+      let leveledUp = false;
       while (state.xp >= state.nextXp) {
         state.xp -= state.nextXp;
         state.level++;
+        state.unspentStatPoints += 3;
         state.nextXp = Math.round(state.nextXp * 1.5);
         state.maxHp += 20;
         state.hp = state.maxHp;
         state.atk += 5;
-        addLog(`Parabéns! Você alcançou o Nível ${state.level}!`);
+        leveledUp = true;
+        addLog(`Nível ${state.level}! Você recebeu 3 pontos para distribuir.`);
       }
+      if (leveledUp) {
+        updateUI();
+        openStatsModal();
+      }
+    }
+
+    function useEnergyBurst() {
+      const cost = 30;
+      if (state.energy < cost) {
+        addLog(`Energia insuficiente. O golpe especial custa ${cost} pontos.`);
+        return;
+      }
+      if (state.atkAnim > 0) return;
+
+      state.energy -= cost;
+      state.atkAnim = 14;
+      const range = classesConfig[state.classKey].range + 0.6;
+      const survivors = [];
+      let hitAny = false;
+
+      for (const e of state.enemies) {
+        const dist = Math.hypot(e.x - playerRoot.position.x, e.z - playerRoot.position.z);
+        if (dist <= range + (e.type === 'boss' ? 1.1 : 0.4)) {
+          hitAny = true;
+          const dmg = Math.round(state.atk * 1.5);
+          e.hp = Math.max(0, e.hp - dmg);
+          const ratio = Math.max(0.01, e.hp / e.maxHp);
+          e.hpFillBar.scale.x = ratio;
+          e.hpFillBar.position.x = -((1 - ratio) * e.barWidth) / 2;
+          addLog(`Rajada de energia atingiu ${e.name} (-${dmg}).`);
+
+          if (e.hp <= 0) {
+            state.wins++;
+            state.coins += e.coins;
+            const prog = getZoneProgress(e.zoneKey);
+            gainXp(e.xp);
+            enemyGroup.remove(e.holder);
+            addLog(`${e.name} derrotado! (+${e.xp} XP, +${e.coins} moedas)`);
+            if (e.type === 'minion') prog.minionsDefeated++;
+            else {
+              prog.bossDefeated = true;
+              spawnForgedItem3D(e.zoneKey, e.x, e.z);
+            }
+            ensurePortalIfQuestComplete(e.zoneKey);
+            continue;
+          }
+        }
+        survivors.push(e);
+      }
+
+      state.enemies = survivors;
+      if (!hitAny) addLog('A rajada não atingiu nenhum inimigo.');
+      updateUI();
     }
 
     function playerAttack() {
@@ -2065,7 +2235,7 @@
       if (state.keys['ArrowLeft'] || state.keys['a'] || state.keys['A']) sideInput -= 1;
       if (state.keys['ArrowRight'] || state.keys['d'] || state.keys['D']) sideInput += 1;
 
-      const speed = classesConfig[state.classKey].speed;
+      const speed = classesConfig[state.classKey].speed + state.allocatedStats.speed * 0.4;
       if (forwardInput !== 0 || sideInput !== 0) {
         const len = Math.hypot(forwardInput, sideInput);
         const nf = forwardInput / len;
@@ -2078,11 +2248,20 @@
 
         playerRoot.position.x = Math.max(-18, Math.min(18, playerRoot.position.x + mx * speed * dt));
         playerRoot.position.z = Math.max(-12, Math.min(12, playerRoot.position.z + mz * speed * dt));
-        playerRoot.rotation.y = Math.atan2(mx, mz);
+        if (!cameraState.characterLookLock) playerRoot.rotation.y = Math.atan2(mx, mz);
         state.walkPhase += dt * 10;
         playerRoot.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.14;
       } else {
         playerRoot.position.y = 0;
+      }
+      if (cameraState.characterLookLock) playerRoot.rotation.y = cameraState.yaw + Math.PI;
+
+      state.energyUiTimer += dt;
+      if (state.energyUiTimer >= 0.2) {
+        state.energy = Math.min(state.maxEnergy, state.energy + 10 * state.energyUiTimer);
+        state.energyUiTimer = 0;
+        document.getElementById('energy-text').textContent = `${Math.floor(state.energy)} / ${state.maxEnergy}`;
+        document.getElementById('energy-bar').style.width = `${(state.energy / state.maxEnergy) * 100}%`;
       }
 
       if (state.atkAnim > 0) {
@@ -2162,6 +2341,7 @@
     window.addEventListener('keydown', (e) => {
       state.keys[e.key] = true;
       if (e.code === 'Space') { e.preventDefault(); playerAttack(); }
+      if (e.key === 'r' || e.key === 'R') useEnergyBurst();
       if (e.key === 'e' || e.key === 'E') usePotion();
       if (e.key === 'Enter' && state.portal && state.portal.zone === state.zone) {
         e.preventDefault();
