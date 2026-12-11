@@ -565,6 +565,87 @@
       margin-bottom: 3px;
     }
 
+    .inventory-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .inventory-tools select {
+      flex: 1;
+      min-width: 0;
+      color: var(--text-main);
+      background: #181e2e;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .inventory-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+
+    .inventory-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 9px;
+      font-size: 0.76rem;
+    }
+
+    .inventory-row .item-icon { font-size: 1.15rem; }
+    .inventory-row .item-info { flex: 1; min-width: 0; }
+    .inventory-row .item-info strong { display: block; color: var(--text-main); }
+    .inventory-row .item-info small { color: var(--text-muted); }
+    .inventory-row .sell-btn {
+      border: 1px solid rgba(229, 190, 83, 0.4);
+      border-radius: 8px;
+      background: rgba(229, 190, 83, 0.12);
+      color: var(--gold-soft);
+      padding: 6px 8px;
+      cursor: pointer;
+    }
+    .inventory-row .sell-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .inventory-empty, .merchant-status {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      line-height: 1.4;
+      padding: 6px 2px;
+    }
+
+    .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .shop-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+    }
+
+    .shop-row .shop-info { flex: 1; }
+    .shop-row .shop-info strong { display: block; color: var(--gold-soft); }
+    .shop-row .shop-info small { color: var(--text-muted); }
+
     .forged-summary {
       font-size: 0.76rem;
       color: var(--gold-soft);
@@ -821,7 +902,7 @@
         </div>
 
         <p class="controls-hint" style="margin-top: 8px;">
-          Arraste a tela para girar a câmera · WASD / setas para andar · Espaço para atacar · R para energia · E para poção
+          Arraste a tela para girar a câmera · WASD / setas para andar · Espaço para atacar · R para energia · F para vendedor · E para poção
         </p>
 
         <div class="mobile-controls" id="mobileControls">
@@ -917,6 +998,16 @@
           <div class="inv-item"><span id="inv-weapon-icon">⚔️</span><strong id="inv-weapon">Espada Longa</strong></div>
           <div class="inv-item"><span>🛡️</span><strong id="inv-armor">Couro leve</strong></div>
         </div>
+        <div class="inventory-tools">
+          <label for="inventory-sort">Organizar:</label>
+          <select id="inventory-sort" onchange="renderInventory()">
+            <option value="name">Nome</option>
+            <option value="value">Maior valor</option>
+            <option value="quantity">Quantidade</option>
+          </select>
+        </div>
+        <div class="inventory-list" id="inventory-list"></div>
+        <div class="merchant-status" id="inventory-trade-status"></div>
         <button class="btn-ui" style="width: 100%;" onclick="usePotion()">Usar poção · E</button>
       </section>
 
@@ -961,6 +1052,7 @@
           <button class="btn-ui" onclick="useEnergyBurst()">⚡ Energia · R</button>
           <button class="btn-ui" onclick="restPlayer()">Descansar</button>
           <button class="btn-ui" onclick="buyPotion()">Comprar poção (15)</button>
+          <button class="btn-ui btn-portal" id="btn-merchant" onclick="openMerchantShop()">🧺 Vendedor · F</button>
           <button class="btn-ui btn-portal" id="btn-enter-portal" onclick="usePortalIfReady()">🌀 Portal · Enter</button>
           <button class="btn-ui btn-portal" id="btn-stat-points" onclick="openStatsModal()">✨ Distribuir pontos (0)</button>
           <button class="btn-ui" onclick="openHudModal()">🎛 Customizar HUD</button>
@@ -1077,6 +1169,19 @@
         <label class="group-label">💪 Força · +2 de ataque por ponto</label>
         <button class="opt-btn" style="width:100%;" onclick="spendStatPoint('strength')">Aumentar força · <span id="stat-strength">0</span></button>
       </div>
+
+      <div class="modal" id="merchantModal" onclick="closeMerchantShop()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+          <h3>🧺 Mercado de Vila Aurora</h3>
+          <p>Compre melhorias ou venda os materiais coletados dos minions.</p>
+          <div class="section-title">Itens à venda</div>
+          <div class="shop-list" id="merchant-shop-list"></div>
+          <div class="section-title">Vender materiais da bolsa</div>
+          <button class="btn-ui" style="width:100%; margin-bottom:8px;" onclick="sellAllInventory()">Vender tudo</button>
+          <div class="inventory-list" id="merchant-inventory-list"></div>
+          <button class="btn-ui btn-portal" style="width:100%;" onclick="closeMerchantShop()">Fechar</button>
+        </div>
+      </div>
       <div class="custom-group">
         <label class="group-label">❤️ Vida · +10 de vida máxima por ponto</label>
         <button class="opt-btn" style="width:100%;" onclick="spendStatPoint('vitality')">Aumentar vida · <span id="stat-vitality">0</span></button>
@@ -1126,6 +1231,7 @@
       <p>• <strong>Customizar HUD:</strong> abra o menu "Customizar HUD" para mover ou ocultar a barra de Vida/XP e reposicionar os botões.</p>
       <p>• <strong>Virar a tela com touch:</strong> arraste o dedo (ou o mouse) sobre a janela 3D para girar a câmera ao redor do herói.</p>
       <p>• <strong>3 Minions + 1 Chefe:</strong> Derrote os inimigos de cada mundo; o chefe final gera o item forjado e, após a missão, abre o portal.</p>
+      <p>• <strong>Inventário e vendedor:</strong> minions deixam materiais no chão. Colete-os, organize a bolsa por nome, valor ou quantidade e venda no balcão de Vila Aurora após derrotar os 3 minions (tecla F).</p>
       <button class="btn-ui" style="width: 100%; margin-top: 8px;" onclick="toggleHelp()">Entendi</button>
     </div>
   </div>
@@ -1426,6 +1532,9 @@
     const portalGroup = new THREE.Group();
     scene.add(portalGroup);
 
+    const merchantGroup = new THREE.Group();
+    scene.add(merchantGroup);
+
     const playerRoot = new THREE.Group();
     scene.add(playerRoot);
 
@@ -1639,6 +1748,10 @@
       armorName: 'Couro leve',
       zoneProgress: {},
       forgedCollected: {},
+      inventory: [],
+      pendingLoot: {},
+      lootDropSequence: 0,
+      shopPurchases: {},
       portal: null,
       atkAnim: 0,
       walkPhase: 0,
@@ -1693,6 +1806,10 @@
       state.armorName = 'Couro leve';
       state.zoneProgress = {};
       state.forgedCollected = {};
+      state.inventory = [];
+      state.pendingLoot = {};
+      state.lootDropSequence = 0;
+      state.shopPurchases = {};
       state.portal = null;
       cloakMat.color.setHex(cfg.cloak);
       applyCharacterSkin();
@@ -1827,6 +1944,355 @@
       state.enemies.push(data);
     }
 
+    function buildMerchant3D() {
+      merchantGroup.position.set(-10, 0, -1);
+
+      const robe = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.65 });
+      const skin = new THREE.MeshStandardMaterial({ color: 0xf0c9a4, roughness: 0.7 });
+      const leather = new THREE.MeshStandardMaterial({ color: 0x704b32, roughness: 0.8 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xe5be53, metalness: 0.55, roughness: 0.35 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.52, 1.15, 12), robe);
+      body.position.y = 0.78;
+      body.castShadow = true;
+      merchantGroup.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), skin);
+      head.position.y = 1.62;
+      head.castShadow = true;
+      merchantGroup.add(head);
+
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.58, 12), leather);
+      hat.position.y = 2.05;
+      merchantGroup.add(hat);
+
+      [-0.46, 0.46].forEach(x => {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.52, 5, 8), robe);
+        arm.position.set(x, 0.95, 0);
+        arm.rotation.z = x < 0 ? 0.18 : -0.18;
+        merchantGroup.add(arm);
+      });
+
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.75, 0.65), leather);
+      counter.position.set(1.05, 0.42, 0.35);
+      counter.castShadow = true;
+      merchantGroup.add(counter);
+
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.8), gold);
+      counterTop.position.set(1.05, 0.86, 0.35);
+      merchantGroup.add(counterTop);
+
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 0.52, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0x302317 })
+      );
+      sign.position.set(1.05, 2.1, 0.4);
+      merchantGroup.add(sign);
+
+      merchantGroup.visible = state.zone === 'vila';
+    }
+
+    const lootTypes = [
+      { key: 'fiber', name: 'Fibras', icon: '🧵', value: 6, color: 0xd4a373 },
+      { key: 'fang', name: 'Presa', icon: '🦷', value: 9, color: 0xe9ecef },
+      { key: 'essence', name: 'Essência', icon: '💎', value: 13, color: 0x48cae4 }
+    ];
+
+    function renderLootDrop3D(zoneKey, loot) {
+      const drop = lootTypes.find(type => loot.id.endsWith(`-${type.key}`)) || lootTypes[0];
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.34, 0),
+        new THREE.MeshStandardMaterial({
+          color: drop.color,
+          emissive: drop.color,
+          emissiveIntensity: 0.22,
+          roughness: 0.4
+        })
+      );
+      mesh.position.set(loot.x, 0.55, loot.z);
+      mesh.castShadow = true;
+      pickupGroup.add(mesh);
+      state.pickups.push({ kind: 'loot', zone: zoneKey, x: loot.x, z: loot.z, item: loot, mesh });
+    }
+
+    function spawnLootDrop3D(zoneKey, x, z) {
+      const drop = lootTypes[Math.floor(Math.random() * lootTypes.length)];
+      const zoneIndex = Math.max(0, zoneOrder.indexOf(zoneKey));
+      const item = {
+        dropId: ++state.lootDropSequence,
+        id: `${zoneKey}-${drop.key}`,
+        name: `${drop.name} de ${worldConfig[zoneKey].title}`,
+        icon: drop.icon,
+        value: drop.value + zoneIndex * 2,
+        x,
+        z
+      };
+      if (!state.pendingLoot[zoneKey]) state.pendingLoot[zoneKey] = [];
+      state.pendingLoot[zoneKey].push(item);
+      renderLootDrop3D(zoneKey, item);
+    }
+
+    function addInventoryItem(item) {
+      const stack = state.inventory.find(entry => entry.id === item.id);
+      if (stack) stack.quantity++;
+      else state.inventory.push({
+        id: item.id,
+        name: item.name,
+        icon: item.icon,
+        value: item.value,
+        quantity: 1
+      });
+      renderInventory();
+    }
+
+    function renderInventory() {
+      const list = document.getElementById('inventory-list');
+      if (!list) return;
+      list.replaceChildren();
+
+      const sortBy = document.getElementById('inventory-sort')?.value || 'name';
+      const items = [...state.inventory];
+      if (sortBy === 'value') items.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'pt-BR'));
+      else if (sortBy === 'quantity') items.sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, 'pt-BR'));
+      else items.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'inventory-empty';
+        empty.textContent = 'Nenhum material coletado. Minions podem deixar itens ao serem derrotados.';
+        list.appendChild(empty);
+        return;
+      }
+
+      for (const item of items) {
+        const row = document.createElement('div');
+        row.className = 'inventory-row';
+
+        const icon = document.createElement('span');
+        icon.className = 'item-icon';
+        icon.textContent = item.icon;
+        row.appendChild(icon);
+
+        const info = document.createElement('div');
+        info.className = 'item-info';
+        const name = document.createElement('strong');
+        name.textContent = `${item.name} ×${item.quantity}`;
+        const price = document.createElement('small');
+        price.textContent = `Valor: ${item.value} moedas cada`;
+        info.append(name, price);
+        row.appendChild(info);
+
+        const sell = document.createElement('button');
+        sell.className = 'sell-btn';
+        sell.dataset.inventorySell = 'true';
+        sell.textContent = `Vender 1 · ${item.value}◈`;
+        sell.disabled = !merchantIsNearby();
+        sell.addEventListener('click', () => sellInventoryItem(item.id));
+        row.appendChild(sell);
+        list.appendChild(row);
+      }
+    }
+
+    function merchantIsUnlocked() {
+      return state.zone === 'vila' && getZoneProgress('vila').minionsDefeated >= 3;
+    }
+
+    function merchantIsNearby() {
+      return merchantIsUnlocked() &&
+        Math.hypot(playerRoot.position.x - merchantGroup.position.x, playerRoot.position.z - merchantGroup.position.z) <= 5.5;
+    }
+
+    function updateMerchantUI() {
+      const button = document.getElementById('btn-merchant');
+      const status = document.getElementById('inventory-trade-status');
+      const defeated = getZoneProgress('vila').minionsDefeated;
+
+      if (state.zone !== 'vila') {
+        button.textContent = '🧺 Vendedor · Vila Aurora';
+        status.textContent = 'Venda materiais ao vendedor de Vila Aurora.';
+      } else if (defeated < 3) {
+        button.textContent = `🧺 Vendedor · Minions ${defeated}/3`;
+        status.textContent = `Derrote os 3 minions de Vila Aurora para liberar o vendedor (${defeated}/3).`;
+      } else if (!merchantIsNearby()) {
+        button.textContent = '🧺 Aproxime-se do vendedor';
+        status.textContent = 'Aproxime-se do balcão para vender materiais.';
+      } else {
+        button.textContent = '🧺 Abrir vendedor · F';
+        status.textContent = 'Vendedor disponível: toque em um item para vendê-lo.';
+      }
+      updateInventorySaleButtons();
+    }
+
+    function updateInventorySaleButtons() {
+      const available = merchantIsNearby();
+      document.querySelectorAll('[data-inventory-sell]').forEach(button => {
+        button.disabled = !available;
+      });
+    }
+
+    const merchantCatalog = [
+      { id: 'potion', name: 'Poção de vitalidade', icon: '🧪', price: 15, description: '+1 poção de cura.' },
+      { id: 'blade', name: 'Lâmina reforçada', icon: '⚔️', price: 45, description: '+4 de ataque. Compra única.' },
+      { id: 'charm', name: 'Amuleto vital', icon: '❤️', price: 45, description: '+25 de vida máxima. Compra única.' }
+    ];
+
+    function renderMerchantShop() {
+      const shopList = document.getElementById('merchant-shop-list');
+      const sellList = document.getElementById('merchant-inventory-list');
+      shopList.replaceChildren();
+      sellList.replaceChildren();
+
+      merchantCatalog.forEach(product => {
+        const purchased = product.id !== 'potion' && Boolean(state.shopPurchases[product.id]);
+        const row = document.createElement('div');
+        row.className = 'shop-row';
+        const icon = document.createElement('span');
+        icon.className = 'item-icon';
+        icon.textContent = product.icon;
+        const info = document.createElement('div');
+        info.className = 'shop-info';
+        const title = document.createElement('strong');
+        title.textContent = product.name;
+        const description = document.createElement('small');
+        description.textContent = `${product.description} · ${product.price} moedas`;
+        info.append(title, description);
+        const buy = document.createElement('button');
+        buy.className = 'btn-ui';
+        buy.textContent = purchased ? 'Comprado' : 'Comprar';
+        buy.disabled = purchased || state.coins < product.price;
+        buy.addEventListener('click', () => buyMerchantItem(product.id));
+        row.append(icon, info, buy);
+        shopList.appendChild(row);
+      });
+
+      if (state.inventory.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'inventory-empty';
+        empty.textContent = 'Sua bolsa ainda está vazia.';
+        sellList.appendChild(empty);
+      } else {
+        state.inventory.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'inventory-row';
+          const info = document.createElement('div');
+          info.className = 'item-info';
+          const title = document.createElement('strong');
+          title.textContent = `${item.icon} ${item.name} ×${item.quantity}`;
+          const value = document.createElement('small');
+          value.textContent = `${item.value * item.quantity} moedas pelo lote`;
+          info.append(title, value);
+          const sell = document.createElement('button');
+          sell.className = 'sell-btn';
+          sell.textContent = 'Vender lote';
+          sell.addEventListener('click', () => sellInventoryItem(item.id, true));
+          row.append(info, sell);
+          sellList.appendChild(row);
+        });
+      }
+    }
+
+    function openMerchantShop() {
+      if (state.zone !== 'vila') {
+        addLog('O vendedor fica em Vila Aurora.');
+        return;
+      }
+      if (getZoneProgress('vila').minionsDefeated < 3) {
+        addLog('Derrote os 3 minions de Vila Aurora para liberar o vendedor.');
+        return;
+      }
+      if (!merchantIsNearby()) {
+        addLog('Aproxime-se do balcão do vendedor para negociar.');
+        return;
+      }
+      renderMerchantShop();
+      document.getElementById('merchantModal').classList.add('open');
+    }
+
+    function closeMerchantShop() {
+      document.getElementById('merchantModal').classList.remove('open');
+    }
+
+    function sellInventoryItem(itemId, sellStack = false) {
+      if (!merchantIsNearby()) {
+        addLog('Só é possível vender itens ao vendedor de Vila Aurora, após derrotar os 3 minions.');
+        return;
+      }
+      const item = state.inventory.find(entry => entry.id === itemId);
+      if (!item) return;
+
+      const quantity = sellStack ? item.quantity : 1;
+      const earnings = item.value * quantity;
+      item.quantity -= quantity;
+      state.coins += earnings;
+      if (item.quantity <= 0) state.inventory = state.inventory.filter(entry => entry.id !== itemId);
+
+      addLog(`Você vendeu ${quantity} × ${item.name} por ${earnings} moedas.`);
+      renderInventory();
+      renderMerchantShop();
+      updateUI();
+    }
+
+    function sellAllInventory() {
+      if (!merchantIsNearby()) {
+        addLog('Aproxime-se do vendedor de Vila Aurora para vender seus materiais.');
+        return;
+      }
+      if (state.inventory.length === 0) {
+        addLog('Sua bolsa está vazia.');
+        return;
+      }
+      const earnings = state.inventory.reduce((sum, item) => sum + item.value * item.quantity, 0);
+      const soldCount = state.inventory.reduce((sum, item) => sum + item.quantity, 0);
+      state.inventory = [];
+      state.coins += earnings;
+      addLog(`Você vendeu ${soldCount} itens por ${earnings} moedas.`);
+      renderInventory();
+      renderMerchantShop();
+      updateUI();
+    }
+
+    function buyMerchantItem(productId) {
+      if (state.zone !== 'vila') {
+        addLog('O vendedor fica em Vila Aurora.');
+        return;
+      }
+      if (getZoneProgress('vila').minionsDefeated < 3) {
+        addLog('Derrote os 3 minions de Vila Aurora para liberar o vendedor.');
+        return;
+      }
+      if (!merchantIsNearby()) {
+        addLog('Aproxime-se do vendedor para comprar.');
+        return;
+      }
+      const product = merchantCatalog.find(item => item.id === productId);
+      if (!product) return;
+      if (product.id !== 'potion' && state.shopPurchases[product.id]) {
+        addLog('Você já comprou este item.');
+        return;
+      }
+      if (state.coins < product.price) {
+        addLog(`Moedas insuficientes. ${product.name} custa ${product.price}.`);
+        return;
+      }
+
+      state.coins -= product.price;
+      if (product.id === 'potion') state.potions++;
+      if (product.id === 'blade') {
+        state.atk += 4;
+        state.weaponName = product.name;
+        state.weaponIcon = product.icon;
+      }
+      if (product.id === 'charm') {
+        state.maxHp += 25;
+        state.hp = Math.min(state.maxHp, state.hp + 25);
+        state.armorName = product.name;
+      }
+      if (product.id !== 'potion') state.shopPurchases[product.id] = true;
+      addLog(`Compra realizada: ${product.name} por ${product.price} moedas.`);
+      renderMerchantShop();
+      updateUI();
+    }
+
     function spawnForgedItem3D(zoneKey, x, z) {
       const spec = worldConfig[zoneKey];
       if (!spec || state.forgedCollected[zoneKey]) return;
@@ -1844,6 +2310,16 @@
     }
 
     function collectPickup(item) {
+      if (item.kind === 'loot') {
+        pickupGroup.remove(item.mesh);
+        state.pendingLoot[item.zone] = (state.pendingLoot[item.zone] || [])
+          .filter(loot => loot.dropId !== item.item.dropId);
+        addInventoryItem(item.item);
+        addLog(`Item coletado: ${item.item.name} (vale ${item.item.value} moedas).`);
+        updateUI();
+        return;
+      }
+
       const spec = item.spec;
       state.forgedCollected[item.zone] = true;
       state.atk += spec.bonusAtk;
@@ -1904,6 +2380,8 @@
       state.zone = zoneKey;
       const z = worldConfig[zoneKey];
       const prog = getZoneProgress(zoneKey);
+      merchantGroup.visible = zoneKey === 'vila';
+      closeMerchantShop();
 
       document.getElementById('zone-title').textContent = z.title;
       document.getElementById('zone-subtitle').textContent = z.subtitle;
@@ -1921,6 +2399,7 @@
       state.enemies = [];
       state.pickups = [];
       state.portal = null;
+      (state.pendingLoot[zoneKey] || []).forEach(loot => renderLootDrop3D(zoneKey, loot));
 
       playerRoot.position.set(-8, 0, 1);
       playerRoot.rotation.y = Math.PI / 2;
@@ -2006,6 +2485,8 @@
       document.getElementById('inv-weapon-icon').textContent = state.weaponIcon;
       document.getElementById('inv-armor').textContent = state.armorName;
       document.getElementById('forged-count').textContent = `⚒ Itens forjados de chefes: ${forgedTotal} / 7`;
+      renderInventory();
+      updateMerchantUI();
 
       // HUD customizável de Vida e XP
       document.getElementById('hud-hero-label').textContent = `♥ ${cfg.name} · Nv.${state.level}`;
@@ -2136,8 +2617,10 @@
             gainXp(e.xp);
             enemyGroup.remove(e.holder);
             addLog(`${e.name} derrotado! (+${e.xp} XP, +${e.coins} moedas)`);
-            if (e.type === 'minion') prog.minionsDefeated++;
-            else {
+            if (e.type === 'minion') {
+              prog.minionsDefeated++;
+              spawnLootDrop3D(e.zoneKey, e.x, e.z);
+            } else {
               prog.bossDefeated = true;
               spawnForgedItem3D(e.zoneKey, e.x, e.z);
             }
@@ -2178,8 +2661,10 @@
             gainXp(e.xp);
             enemyGroup.remove(e.holder);
             addLog(`${e.name} derrotado! (+${e.xp} XP, +${e.coins} moedas)`);
-            if (e.type === 'minion') prog.minionsDefeated++;
-            else {
+            if (e.type === 'minion') {
+              prog.minionsDefeated++;
+              spawnLootDrop3D(e.zoneKey, e.x, e.z);
+            } else {
               prog.bossDefeated = true;
               spawnForgedItem3D(e.zoneKey, e.x, e.z);
             }
@@ -2212,11 +2697,7 @@
 
     function buyPotion() {
       if (state.zone !== 'vila') return addLog('Volte a Vila Aurora para comprar poções.');
-      if (state.coins < 15) return addLog('Moedas insuficientes (custa 15 moedas).');
-      state.coins -= 15;
-      state.potions++;
-      addLog('Você comprou 1 poção por 15 moedas.');
-      updateUI();
+      buyMerchantItem('potion');
     }
 
     function toggleHelp() {
@@ -2262,6 +2743,7 @@
         state.energyUiTimer = 0;
         document.getElementById('energy-text').textContent = `${Math.floor(state.energy)} / ${state.maxEnergy}`;
         document.getElementById('energy-bar').style.width = `${(state.energy / state.maxEnergy) * 100}%`;
+        updateMerchantUI();
       }
 
       if (state.atkAnim > 0) {
@@ -2343,6 +2825,7 @@
       if (e.code === 'Space') { e.preventDefault(); playerAttack(); }
       if (e.key === 'r' || e.key === 'R') useEnergyBurst();
       if (e.key === 'e' || e.key === 'E') usePotion();
+      if (e.key === 'f' || e.key === 'F') openMerchantShop();
       if (e.key === 'Enter' && state.portal && state.portal.zone === state.zone) {
         e.preventDefault();
         usePortalIfReady();
@@ -2366,6 +2849,7 @@
       btn.addEventListener('mouseleave', end);
     });
 
+    buildMerchant3D();
     applyHudPrefs();
     applyCharacterSkin();
     buildHeldWeapon3D(state.classKey);
